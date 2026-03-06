@@ -52,13 +52,11 @@ class NeuralNetwork:
 
     def backward(self, y_true, y_pred):
         N = y_pred.shape[0]
-
         if self.loss_name == "cross_entropy":
             Z_shifted = y_pred - y_pred.max(axis=1, keepdims=True)
             exp_z     = np.exp(Z_shifted)
             probs     = exp_z / exp_z.sum(axis=1, keepdims=True)
-            # FIX: pass probs (not raw logits) to loss backward
-            dL_dZ_out = self.loss_fn.backward(probs, y_true)
+            dL_dZ_out = self.loss_fn.backward(probs, y_true)   # (probs - y_true) / N
         else:
             dL_dZ_out = (2.0 / N) * (y_pred - y_true)
 

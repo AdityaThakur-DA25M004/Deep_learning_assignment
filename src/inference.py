@@ -1,8 +1,8 @@
 import argparse
+import json
 import os
 import sys
 
-# Ensure src/ is in path so ann/ and utils/ are importable
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import numpy as np
@@ -15,28 +15,49 @@ from utils.metrics import evaluate_model as compute_metrics
 def parse_arguments():
     parser = argparse.ArgumentParser(description="Run inference on test set")
 
-    parser.add_argument("--model_path",    type=str,   default="src/best_model.npy")
-    parser.add_argument("-d",  "--dataset",     type=str,   default="mnist",
+    parser.add_argument("--model_path",      type=str,   default="src/best_model.npy")
+    parser.add_argument("-d",  "--dataset",  type=str,   default="mnist",
                         choices=["mnist", "fashion_mnist"])
-    parser.add_argument("-b",  "--batch_size",  type=int,   default=32)
-    parser.add_argument("-nhl","--num_layers",  type=int,   default=2)
-    parser.add_argument("-sz", "--hidden_size", type=int,   nargs="+", default=[128, 64])
-    parser.add_argument("-a",  "--activation",  type=str,   default="relu",
+    parser.add_argument("-b",  "--batch_size", type=int, default=32)
+    parser.add_argument("-nhl","--num_layers", type=int, default=2)
+    parser.add_argument("-sz", "--hidden_size",type=int, nargs="+", default=[128, 64])
+    parser.add_argument("-a",  "--activation", type=str, default="relu",
                         choices=["sigmoid", "tanh", "relu", "leaky_relu"])
-    parser.add_argument("-l",  "--loss",        type=str,   default="cross_entropy",
+    parser.add_argument("-l",  "--loss",       type=str, default="cross_entropy",
                         choices=["mse", "cross_entropy"])
     parser.add_argument("-lr", "--learning_rate", type=float, default=0.001)
-    parser.add_argument("-o",  "--optimizer",   type=str,   default="adam",
+    parser.add_argument("-o",  "--optimizer",  type=str, default="adam",
                         choices=["sgd", "momentum", "nag", "rmsprop", "adam", "nadam"])
-    parser.add_argument("-wd", "--weight_decay",type=float, default=0.0)
-    parser.add_argument("-wi", "--weight_init", type=str,   default="xavier",
+    parser.add_argument("-wd", "--weight_decay",  type=float, default=0.0)
+    parser.add_argument("-wi", "--weight_init",   type=str,   default="xavier",
                         choices=["random", "xavier", "he", "zeros"])
     parser.add_argument("-gc", "--gradient_clip", type=float, default=0.0)
-    parser.add_argument("-w_p","--wandb_project", type=str,  default="da6401_assignment_1")
+    parser.add_argument("-w_p","--wandb_project", type=str,   default="da6401_assignment_1")
 
     args = parser.parse_args()
+
+    # Auto-load architecture from best_config.json if it exists
+    # so the model is always rebuilt with the correct saved architecture
+    config_path = args.model_path.replace(".npy", "").replace("best_model", "best_config") + ".json"
+    if not os.path.exists(config_path):
+        # try sibling path
+        config_path = os.path.join(os.path.dirname(args.model_path), "best_config.json")
+
+    if os.path.exists(config_path):
+        with open(config_path) as f:
+            cfg = json.load(f)
+        args.hidden_size  = cfg.get("hidden_sizes",  args.hidden_size)
+        args.activation   = cfg.get("activation",    args.activation)
+        args.loss         = cfg.get("loss",          args.loss)
+        args.weight_init  = cfg.get("weight_init",   args.weight_init)
+        args.optimizer    = cfg.get("optimizer",     args.optimizer)
+        args.learning_rate= cfg.get("learning_rate", args.learning_rate)
+        args.weight_decay = cfg.get("weight_decay",  args.weight_decay)
+        print(f"Loaded architecture from {config_path}")
+
     if len(args.hidden_size) != args.num_layers:
         args.num_layers = len(args.hidden_size)
+
     args.input_size  = 784
     args.output_size = 10
     args.epochs      = 1
@@ -67,9 +88,7 @@ def evaluate_model(model, x_test, y_test, batch_size=32):
         y_test_labels = np.argmax(y_test, axis=1)
 
     test_loader = DataLoader(x_test, y_test_oh, batch_size=batch_size, shuffle=False)
-    all_logits  = []
-    all_preds   = []
-    all_losses  = []
+    all_logits, all_preds, all_losses = [], [], []
 
     for x_batch, y_batch in test_loader:
         logits = model.forward(x_batch)
@@ -92,9 +111,10 @@ def evaluate_model(model, x_test, y_test, batch_size=32):
 
 
 def main():
-    args  = parse_arguments()
+    args = parse_arguments()
     print("=" * 60)
     print(f"Dataset: {args.dataset} | Model: {args.model_path}")
+    print(f"Architecture: {args.hidden_size} | Activation: {args.activation}")
     print("=" * 60)
 
     _, _, x_test, _, _, y_test = load_data(args.dataset)

@@ -7,10 +7,10 @@ from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 
 try:
-    from tensorflow.keras.datasets import mnist, fashion_mnist
+    from keras.datasets import mnist, fashion_mnist
 except ImportError:
     try:
-        from keras.datasets import mnist, fashion_mnist
+        from tensorflow.keras.datasets import mnist, fashion_mnist
     except ImportError:
         mnist = None
         fashion_mnist = None
