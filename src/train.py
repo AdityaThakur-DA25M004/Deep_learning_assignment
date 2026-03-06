@@ -1,6 +1,10 @@
 import argparse
 import json
 import os
+import sys
+
+# Ensure src/ is in path so ann/ and utils/ are importable
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import numpy as np
 import wandb
@@ -136,7 +140,7 @@ def sweep_train():
 
         args = SweepArgs()
         args.dataset        = "mnist"
-        args.epochs         = 25
+        args.epochs         = 20
         args.batch_size     = cfg.batch_size
         args.loss           = cfg.loss
         args.optimizer      = cfg.optimizer
